@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Subscription Reseller Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  /* ── RESET & BASE ── */
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a28;--border:#2a2a40;
+    --accent:#00e5b0;--purple:#7c6fff;--red:#ff6b6b;--yellow:#ffd93d;--orange:#ff9f43;
+    --text:#e8e8f0;--text2:#8888aa;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh}
+  input,select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:9px 12px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;
+    width:100%;outline:none;transition:border-color 0.2s}
+  input:focus,select:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(124,111,255,0.12)}
+  input::placeholder{color:var(--text2)}
+  select option{background:var(--surface2)}
+  button{cursor:pointer;font-family:'Syne',sans-serif}
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:var(--surface)}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+  input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:0.4}
+
+  /* ── CONFIG SCREEN ── */
+  .config-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 0%,#1a0d2e 0%,var(--bg) 70%)}
+  .config-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;
+    padding:48px;max-width:520px;width:100%;text-align:center}
+  .config-box h1{font-size:26px;font-weight:800;margin-bottom:8px}
+  .config-box h1 span{color:var(--accent)}
+  .config-box p{color:var(--text2);font-size:14px;margin-bottom:32px;line-height:1.6}
+  .config-step{background:var(--surface2);border:1px solid var(--border);border-radius:12px;
+    padding:20px;margin-bottom:16px;text-align:left}
+  .config-step .step-num{display:inline-block;background:var(--purple);color:#fff;
+    width:24px;height:24px;border-radius:50%;text-align:center;line-height:24px;
+    font-size:12px;font-weight:700;margin-right:10px}
+  .config-step p{font-size:13px;color:var(--text2);margin-top:8px;line-height:1.5}
+  .config-step code{background:var(--bg);border:1px solid var(--border);border-radius:4px;
+    padding:2px 6px;font-size:12px;color:var(--accent);font-family:'Space Mono',monospace}
+  .config-label{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--text2);
+    text-transform:uppercase;margin-bottom:6px;margin-top:14px;display:block}
+  .btn-connect{background:linear-gradient(135deg,var(--accent),#00b890);border:none;
+    border-radius:10px;padding:14px;color:#000;font-weight:800;font-size:15px;
+    width:100%;margin-top:20px;letter-spacing:0.5px;transition:opacity 0.2s}
+  .btn-connect:hover{opacity:0.88}
+  .err-msg{color:var(--red);font-size:12px;margin-top:8px}
+
+  /* ── MAIN APP ── */
+  .header{background:linear-gradient(135deg,#0d0d1a,#1a0d2e);border-bottom:1px solid var(--border);
+    padding:15px 28px;display:flex;align-items:center;justify-content:space-between;
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(20px)}
+  .header h1{font-size:18px;font-weight:800}
+  .header h1 span{color:var(--accent)}
+  .header-right{display:flex;align-items:center;gap:12px}
+  .db-badge{font-size:11px;color:var(--accent);background:rgba(0,229,176,0.1);
+    padding:4px 12px;border-radius:20px;border:1px solid rgba(0,229,176,0.2)}
+  .btn-logout{background:none;border:1px solid var(--border);border-radius:8px;
+    padding:5px 12px;color:var(--text2);font-size:11px;font-weight:700;transition:all 0.2s}
+  .btn-logout:hover{border-color:var(--red);color:var(--red)}
+
+  .container{max-width:1500px;margin:0 auto;padding:24px 28px}
+
+  /* ── KPIs ── */
+  .kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:24px}
+  .kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+    padding:18px;position:relative;overflow:hidden;transition:transform 0.2s,border-color 0.2s}
+  .kpi-card:hover{transform:translateY(-2px)}
+  .kpi-top{position:absolute;top:0;left:0;right:0;height:2px}
+  .kpi-label{font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--text2);
+    text-transform:uppercase;margin-bottom:7px}
+  .kpi-value{font-size:24px;font-weight:800;letter-spacing:-1px;font-family:'Space Mono',monospace}
+  .kpi-sub{font-size:11px;color:var(--text2);margin-top:3px}
+
+  /* ── TABS ── */
+  .tabs{display:flex;gap:6px;margin-bottom:20px}
+  .tab-btn{padding:8px 18px;border-radius:8px;border:1px solid var(--border);
+    font-weight:700;font-size:13px;background:var(--surface);color:var(--text2);
+    transition:all 0.2s}
+  .tab-btn.active{background:var(--accent);color:#000;border-color:var(--accent)}
+
+  /* ── LAYOUT ── */
+  .main-grid{display:grid;grid-template-columns:340px 1fr;gap:20px}
+
+  /* ── FORM ── */
+  .form-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    overflow:hidden;height:fit-content;position:sticky;top:80px}
+  .form-hdr{background:linear-gradient(135deg,var(--purple),#5a4fd4);padding:16px 18px}
+  .form-hdr h2{font-size:15px;font-weight:800;color:#fff}
+  .form-hdr p{font-size:11px;color:rgba(255,255,255,0.6);margin-top:2px}
+  .form-body{padding:18px;display:flex;flex-direction:column;gap:11px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .field-label{font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text2);
+    text-transform:uppercase;margin-bottom:5px}
+  .profit-prev{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+  .profit-prev span{font-size:12px;color:var(--text2)}
+  .profit-prev strong{font-size:16px;font-family:'Space Mono',monospace}
+  .btn-add{background:linear-gradient(135deg,var(--accent),#00b890);border:none;
+    border-radius:10px;padding:13px;color:#000;font-weight:800;font-size:14px;
+    width:100%;letter-spacing:0.5px;transition:opacity 0.2s,transform 0.15s}
+  .btn-add:hover{opacity:0.9;transform:translateY(-1px)}
+  .btn-add:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+
+  /* ── TABLE ── */
+  .table-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  .table-hdr{padding:16px 18px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between}
+  .table-hdr h2{font-size:15px;font-weight:800}
+  .table-actions{display:flex;gap:10px;align-items:center}
+  .search-input{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:7px 12px;color:var(--text);font-family:'Syne',sans-serif;font-size:12px;
+    width:200px;outline:none}
+  .search-input:focus{border-color:var(--purple)}
+  .btn-sm{background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:7px 14px;color:var(--text2);font-size:12px;font-weight:700;transition:all 0.2s}
+  .btn-sm:hover{border-color:var(--accent);color:var(--accent)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  thead th{background:var(--surface2);padding:11px 13px;text-align:left;font-size:10px;
+    font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--text2);
+    border-bottom:1px solid var(--border);white-space:nowrap}
+  tbody tr{border-bottom:1px solid rgba(42,42,64,0.5);transition:background 0.15s}
+  tbody tr:hover{background:var(--surface2)}
+  tbody td{padding:12px 13px;font-size:13px;white-space:nowrap}
+  .mono{font-family:'Space Mono',monospace;font-size:12px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;
+    font-size:10px;font-weight:700;letter-spacing:0.5px}
+  .badge-active{background:rgba(0,229,176,0.12);color:var(--accent);border:1px solid rgba(0,229,176,0.25)}
+  .badge-expiring{background:rgba(255,217,61,0.12);color:var(--yellow);border:1px solid rgba(255,217,61,0.25)}
+  .badge-expired{background:rgba(255,107,107,0.12);color:var(--red);border:1px solid rgba(255,107,107,0.25)}
+  .btn-del{background:none;border:1px solid var(--border);border-radius:6px;
+    padding:3px 8px;color:var(--text2);font-size:11px;transition:all 0.2s}
+  .btn-del:hover{border-color:var(--red);color:var(--red);background:rgba(255,107,107,0.08)}
+  .empty{padding:60px 20px;text-align:center;color:var(--text2)}
+  .empty-icon{font-size:40px;margin-bottom:10px}
+
+  /* ── ANALYTICS ── */
+  .analytics-grid{display:flex;flex-direction:column;gap:16px}
+  .analytics-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  .analytics-card-hdr{padding:16px 18px;border-bottom:1px solid var(--border);font-weight:800;font-size:15px}
+  .analytics-card-body{padding:18px}
+  .cat-row{margin-bottom:14px}
+  .cat-info{display:flex;justify-content:space-between;margin-bottom:5px}
+  .cat-name{font-size:13px;font-weight:700}
+  .cat-stats{display:flex;gap:18px;font-size:12px;font-family:'Space Mono',monospace}
+  .bar-bg{background:var(--surface2);border-radius:4px;height:6px}
+  .bar-fill{background:linear-gradient(90deg,var(--accent),var(--purple));
+    border-radius:4px;height:100%;transition:width 0.6s cubic-bezier(0.34,1.56,0.64,1)}
+  .alert-row{background:rgba(255,217,61,0.07);border:1px solid rgba(255,217,61,0.18);
+    border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;
+    align-items:center;margin-bottom:8px}
+
+  /* ── TOAST ── */
+  .toast{position:fixed;bottom:24px;right:24px;padding:12px 20px;border-radius:10px;
+    font-weight:700;font-size:13px;z-index:999;animation:slideUp 0.35s cubic-bezier(0.34,1.56,0.64,1)}
+  @keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+  /* ── LOADING ── */
+  .loading{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+  .spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);
+    border-radius:50%;animation:spin 0.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  @media(max-width:900px){
+    .main-grid{grid-template-columns:1fr}
+    .form-panel{position:static}
+    .kpi-grid{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+const { createClient } = supabase;
+
+// ── HELPERS ──
+const fmt = n => "$" + Number(n||0).toFixed(2);
+const todayDate = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
+const daysLeft = end => Math.floor((new Date(end+"T00:00:00") - todayDate()) / 86400000);
+const fmtDate = d => d ? new Date(d+"T00:00:00").toLocaleDateString("en-US",{month:"short",day:"2-digit",year:"numeric"}) : "—";
+const todayStr = () => new Date().toISOString().split("T")[0];
+const nextMonthStr = () => { const d=new Date(); d.setMonth(d.getMonth()+1); return d.toISOString().split("T")[0]; };
+const CATS = ["Streaming","AI Tools","Software","Music","Design","Productivity","Security","Storage","Education","Other"];
+const EMPTY = { service:"",category:"",plan:"",client:"",email:"",start:todayStr(),end:nextMonthStr(),cost:"",sell:"",qty:"1",renew:"Yes",notes:"" };
+
+// ── CONFIG SCREEN ──
+function ConfigScreen({ onConnect }) {
+  const [url, setUrl]     = useState(localStorage.getItem("sb_url")||"");
+  const [key, setKey]     = useState(localStorage.getItem("sb_key")||"");
+  const [err, setErr]     = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const connect = async () => {
+    if (!url.trim() || !key.trim()) { setErr("Please fill both fields."); return; }
+    setLoading(true); setErr("");
+    try {
+      const sb = createClient(url.trim(), key.trim());
+      // Test connection by querying the table
+      const { error } = await sb.from("subscriptions").select("id").limit(1);
+      if (error && error.code !== "PGRST116") throw error;
+      localStorage.setItem("sb_url", url.trim());
+      localStorage.setItem("sb_key", key.trim());
+      onConnect(sb);
+    } catch(e) {
+      setErr("Connection failed: " + (e.message || "Check your URL and Key"));
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="config-screen">
+      <div className="config-box">
+        <h1>🔑 Subscription <span>Tracker</span></h1>
+        <p>Connect your free Supabase database to get started.<br/>Your data will be saved permanently in the cloud.</p>
+
+        <div className="config-step">
+          <span className="step-num">1</span><strong>Create free account at</strong> <a href="https://supabase.com" target="_blank" style={{color:"var(--accent)"}}>supabase.com</a>
+          <p>Click "New Project" → choose a name and password → wait ~2 minutes</p>
+        </div>
+
+        <div className="config-step">
+          <span className="step-num">2</span><strong>Create the database table</strong>
+          <p>Go to <code>SQL Editor</code> → click <code>New Query</code> → paste and run this SQL:</p>
+          <pre style={{background:"var(--bg)",border:"1px solid var(--border)",borderRadius:8,padding:12,marginTop:10,fontSize:11,color:"var(--accent)",fontFamily:"'Space Mono',monospace",overflowX:"auto",lineHeight:1.6}}>{`CREATE TABLE subscriptions (
+  id BIGSERIAL PRIMARY KEY,
+  service TEXT NOT NULL,
+  category TEXT,
+  plan TEXT,
+  client TEXT,
+  email TEXT,
+  start_date DATE,
+  end_date DATE,
+  cost NUMERIC,
+  sell NUMERIC,
+  qty INTEGER DEFAULT 1,
+  renew TEXT DEFAULT 'Yes',
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);`}</pre>
+        </div>
+
+        <div className="config-step">
+          <span className="step-num">3</span><strong>Get your Project URL and API Key</strong>
+          <p>Go to <code>Settings</code> → <code>API</code> → copy <code>Project URL</code> and <code>anon public</code> key</p>
+        </div>
+
+        <span className="config-label">Project URL</span>
+        <input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://zauawjunskxhjickgijq.supabase.co" style={{marginBottom:2}}/>
+
+        <span className="config-label" style={{marginTop:10}}>Anon Public Key</span>
+        <input value={key} onChange={e=>setKey(e.target.value)} placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InphdWF3anVuc2t4aGppY2tnaWpxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEzNDAzNjUsImV4cCI6MjA4NjkxNjM2NX0.PoroUc8NPV313TaeontBHLsP-cF1Mh7fFxvljoObpT8"/>
+
+        {err && <div className="err-msg">❌ {err}</div>}
+        <button className="btn-connect" onClick={connect} disabled={loading}>
+          {loading ? "Connecting..." : "🚀 Connect Database"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──
+function App() {
+  const [sb, setSb]           = useState(null);
+  const [subs, setSubs]       = useState([]);
+  const [form, setForm]       = useState(EMPTY);
+  const [search, setSearch]   = useState("");
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding]   = useState(false);
+  const [toast, setToast]     = useState(null);
+  const [tab, setTab]         = useState("subs");
+
+  // Auto-connect if credentials saved
+  useEffect(() => {
+    const url = localStorage.getItem("sb_url");
+    const key = localStorage.getItem("sb_key");
+    if (url && key) {
+      const client = createClient(url, key);
+      setSb(client);
+    } else {
+      setLoading(false);
+    }
+  }, []);
+
+  // Load data when connected
+  useEffect(() => {
+    if (!sb) return;
+    loadSubs();
+  }, [sb]);
+
+  const loadSubs = async () => {
+    setLoading(true);
+    const { data, error } = await sb.from("subscriptions").select("*").order("created_at", { ascending: false });
+    if (error) showToast("❌ Load error: " + error.message, "error");
+    else setSubs(data || []);
+    setLoading(false);
+  };
+
+  const showToast = (msg, type="ok") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleConnect = (client) => {
+    setSb(client);
+  };
+
+  const logout = () => {
+    localStorage.removeItem("sb_url");
+    localStorage.removeItem("sb_key");
+    setSb(null); setSubs([]); setLoading(false);
+  };
+
+  // ── ADD ──
+  const addSub = async () => {
+    if (!form.service.trim()) { showToast("❌ Enter a service name", "error"); return; }
+    if (!form.start || !form.end) { showToast("❌ Enter start and end dates", "error"); return; }
+    if (!form.cost || !form.sell) { showToast("❌ Enter cost and sell price", "error"); return; }
+    setAdding(true);
+    const { data, error } = await sb.from("subscriptions").insert([{
+      service: form.service.trim(),
+      category: form.category,
+      plan: form.plan.trim(),
+      client: form.client.trim(),
+      email: form.email.trim(),
+      start_date: form.start,
+      end_date: form.end,
+      cost: parseFloat(form.cost),
+      sell: parseFloat(form.sell),
+      qty: parseInt(form.qty) || 1,
+      renew: form.renew,
+      notes: form.notes.trim()
+    }]).select();
+    if (error) { showToast("❌ " + error.message, "error"); }
+    else {
+      setSubs(prev => [data[0], ...prev]);
+      setForm(EMPTY);
+      showToast("✅ " + form.service + " added & saved to database!");
+    }
+    setAdding(false);
+  };
+
+  // ── DELETE ──
+  const delSub = async (id) => {
+    if (!window.confirm("Delete this subscription?")) return;
+    const { error } = await sb.from("subscriptions").delete().eq("id", id);
+    if (error) showToast("❌ " + error.message, "error");
+    else { setSubs(prev => prev.filter(s => s.id !== id)); showToast("🗑 Deleted"); }
+  };
+
+  // ── EXPORT CSV ──
+  const exportCSV = () => {
+    if (!subs.length) { showToast("No data to export", "error"); return; }
+    const headers = ["ID","Service","Category","Plan","Client","Email","Start","End","Cost","Sell","Qty","Profit","Status","AutoRenew","Notes"];
+    const rows = subs.map(s => {
+      const dl = daysLeft(s.end_date);
+      const profit = ((s.sell - s.cost) * s.qty).toFixed(2);
+      const status = dl > 30 ? "Active" : dl > 0 ? "Expiring" : "Expired";
+      return [s.id,s.service,s.category,s.plan,s.client,s.email,s.start_date,s.end_date,s.cost,s.sell,s.qty,profit,status,s.renew,s.notes]
+        .map(v=>`"${(v||"").toString().replace(/"/g,'""')}"`).join(",");
+    });
+    const csv = [headers.join(","), ...rows].join("\n");
+    const a = document.createElement("a");
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+    a.download = "subscriptions_" + todayStr() + ".csv";
+    a.click();
+    showToast("✅ CSV exported!");
+  };
+
+  if (!sb) return <ConfigScreen onConnect={handleConnect}/>;
+  if (loading) return (
+    <div className="loading">
+      <div className="spinner"/>
+      <div style={{color:"var(--text2)",fontSize:14}}>Loading your subscriptions...</div>
+    </div>
+  );
+
+  // ── KPIs ──
+  const active  = subs.filter(s => daysLeft(s.end_date) > 0);
+  const revenue = active.reduce((a,s) => a + s.sell * s.qty, 0);
+  const cost    = active.reduce((a,s) => a + s.cost, 0);
+  const profit  = revenue - cost;
+  const expiring= active.filter(s => daysLeft(s.end_date) <= 30).length;
+  const margin  = revenue > 0 ? ((profit/revenue)*100).toFixed(1) : "0.0";
+  const profitPreview = form.sell && form.cost ? ((+form.sell - +form.cost) * (+form.qty||1)).toFixed(2) : null;
+
+  // ── FILTER ──
+  const q = search.toLowerCase();
+  const filtered = subs
+    .filter(s => !q || s.service.toLowerCase().includes(q) || (s.client||"").toLowerCase().includes(q) || (s.category||"").toLowerCase().includes(q))
+    .sort((a,b) => daysLeft(a.end_date) - daysLeft(b.end_date));
+
+  // ── ANALYTICS ──
+  const byCat = CATS.map(cat => {
+    const items = subs.filter(s => s.category === cat && daysLeft(s.end_date) > 0);
+    const rev = items.reduce((a,s) => a + s.sell * s.qty, 0);
+    const c   = items.reduce((a,s) => a + s.cost, 0);
+    return { cat, count: items.length, rev, cost: c, profit: rev - c };
+  }).filter(x => x.count > 0).sort((a,b) => b.profit - a.profit);
+  const maxProfit = byCat.length ? Math.max(...byCat.map(x=>x.profit)) : 1;
+
+  const kpis = [
+    { label:"TOTAL REVENUE", value:fmt(revenue), color:"var(--purple)", sub:"from active subs" },
+    { label:"TOTAL COST",    value:fmt(cost),    color:"var(--red)",    sub:"what you pay" },
+    { label:"TOTAL PROFIT",  value:fmt(profit),  color:"var(--accent)", sub:"net earnings" },
+    { label:"MARGIN %",      value:margin+"%",   color:"var(--yellow)", sub:"profit ratio" },
+    { label:"ACTIVE SUBS",   value:active.length,color:"var(--orange)", sub:expiring+" expiring soon" },
+  ];
+
+  const setF = (k,v) => setForm(p => ({...p,[k]:v}));
+
+  return (
+    <div>
+      {/* HEADER */}
+      <div className="header">
+        <h1>🔑 Subscription <span>Reseller</span> Tracker</h1>
+        <div className="header-right">
+          <span style={{fontSize:11,color:"var(--text2)",fontFamily:"monospace"}}>
+            {new Date().toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",year:"numeric"})}
+          </span>
+          <span className="db-badge">☁️ Supabase Connected</span>
+          <button className="btn-logout" onClick={logout}>Disconnect</button>
+        </div>
+      </div>
+
+      <div className="container">
+        {/* KPIs */}
+        <div className="kpi-grid">
+          {kpis.map(({label,value,color,sub}) => (
+            <div className="kpi-card" key={label}>
+              <div className="kpi-top" style={{background:color}}/>
+              <div className="kpi-label">{label}</div>
+              <div className="kpi-value" style={{color}}>{value}</div>
+              <div className="kpi-sub">{sub}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* TABS */}
+        <div className="tabs">
+          <button className={"tab-btn"+(tab==="subs"?" active":"")} onClick={()=>setTab("subs")}>📋 Subscriptions</button>
+          <button className={"tab-btn"+(tab==="analytics"?" active":"")} onClick={()=>setTab("analytics")}>📊 Analytics</button>
+        </div>
+
+        <div className="main-grid">
+          {/* FORM */}
+          <div className="form-panel">
+            <div className="form-hdr">
+              <h2>➕ Add New Subscription</h2>
+              <p>Saved instantly to your database</p>
+            </div>
+            <div className="form-body">
+              <div>
+                <div className="field-label">Service Name *</div>
+                <input value={form.service} onChange={e=>setF("service",e.target.value)} placeholder="Netflix, ChatGPT, Adobe CC..."/>
+              </div>
+              <div className="form-row">
+                <div>
+                  <div className="field-label">Category</div>
+                  <select value={form.category} onChange={e=>setF("category",e.target.value)}>
+                    <option value="">Select...</option>
+                    {CATS.map(c=><option key={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <div className="field-label">Plan / Tier</div>
+                  <input value={form.plan} onChange={e=>setF("plan",e.target.value)} placeholder="Premium..."/>
+                </div>
+              </div>
+              <div className="form-row">
+                <div>
+                  <div className="field-label">Client Name</div>
+                  <input value={form.client} onChange={e=>setF("client",e.target.value)} placeholder="Full name"/>
+                </div>
+                <div>
+                  <div className="field-label">Client Email</div>
+                  <input value={form.email} onChange={e=>setF("email",e.target.value)} placeholder="email@..."/>
+                </div>
+              </div>
+              <div className="form-row">
+                <div>
+                  <div className="field-label">Start Date *</div>
+                  <input type="date" value={form.start} onChange={e=>setF("start",e.target.value)}/>
+                </div>
+                <div>
+                  <div className="field-label">End Date *</div>
+                  <input type="date" value={form.end} onChange={e=>setF("end",e.target.value)}/>
+                </div>
+              </div>
+              <div className="form-row">
+                <div>
+                  <div className="field-label">Cost Paid ($) *</div>
+                  <input type="number" value={form.cost} onChange={e=>setF("cost",e.target.value)} placeholder="6.00" step="0.01" min="0"/>
+                </div>
+                <div>
+                  <div className="field-label">Sell Price ($) *</div>
+                  <input type="number" value={form.sell} onChange={e=>setF("sell",e.target.value)} placeholder="20.00" step="0.01" min="0"/>
+                </div>
+              </div>
+              <div className="form-row">
+                <div>
+                  <div className="field-label">Quantity</div>
+                  <input type="number" value={form.qty} onChange={e=>setF("qty",e.target.value)} placeholder="1" min="1"/>
+                </div>
+                <div>
+                  <div className="field-label">Auto-Renew</div>
+                  <select value={form.renew} onChange={e=>setF("renew",e.target.value)}>
+                    <option>Yes</option><option>No</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <div className="field-label">Notes</div>
+                <input value={form.notes} onChange={e=>setF("notes",e.target.value)} placeholder="Optional..."/>
+              </div>
+              <div className="profit-prev">
+                <span>💰 Profit preview</span>
+                <strong style={{color: profitPreview>0?"var(--accent)":profitPreview<0?"var(--red)":"var(--text2)"}}>
+                  {profitPreview!==null ? fmt(profitPreview) : "—"}
+                </strong>
+              </div>
+              <button className="btn-add" onClick={addSub} disabled={adding}>
+                {adding ? "⏳ Saving..." : "✅ ADD TO TRACKER"}
+              </button>
+            </div>
+          </div>
+
+          {/* RIGHT PANEL */}
+          <div>
+            {tab === "subs" ? (
+              <div className="table-panel">
+                <div className="table-hdr">
+                  <h2>Subscriptions <span style={{color:"var(--text2)",fontWeight:400,fontSize:13}}>({filtered.length})</span></h2>
+                  <div className="table-actions">
+                    <input className="search-input" value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search..."/>
+                    <button className="btn-sm" onClick={loadSubs}>↻ Refresh</button>
+                    <button className="btn-sm" onClick={exportCSV}>⬇ CSV</button>
+                  </div>
+                </div>
+                <div className="table-wrap">
+                  {filtered.length===0 ? (
+                    <div className="empty">
+                      <div className="empty-icon">📭</div>
+                      <div>No subscriptions yet. Add your first one!</div>
+                    </div>
+                  ) : (
+                    <table>
+                      <thead><tr>
+                        {["#","Service","Category","Client","End Date","Days Left","Cost","Sell","Qty","Profit","Status","Renew",""].map(h=>(
+                          <th key={h}>{h}</th>
+                        ))}
+                      </tr></thead>
+                      <tbody>
+                        {filtered.map((s,i) => {
+                          const dl = daysLeft(s.end_date);
+                          const pft = (s.sell - s.cost) * s.qty;
+                          const status = dl>30 ? {label:"Active",cls:"badge-active"}
+                                       : dl>0  ? {label:"Expiring",cls:"badge-expiring"}
+                                                : {label:"Expired",cls:"badge-expired"};
+                          const dc = dl>30?"var(--accent)":dl>0?"var(--yellow)":"var(--red)";
+                          return (
+                            <tr key={s.id}>
+                              <td className="mono" style={{color:"var(--text2)"}}>{i+1}</td>
+                              <td style={{fontWeight:700}}>{s.service}</td>
+                              <td style={{fontSize:11,color:"var(--text2)"}}>{s.category||"—"}</td>
+                              <td>{s.client||"—"}</td>
+                              <td className="mono">{fmtDate(s.end_date)}</td>
+                              <td className="mono" style={{fontWeight:700,color:dc}}>{dl<0?"Expired":dl+"d"}</td>
+                              <td className="mono" style={{color:"var(--text2)"}}>{fmt(s.cost)}</td>
+                              <td className="mono" style={{color:"var(--text2)"}}>{fmt(s.sell)}</td>
+                              <td className="mono">{s.qty}</td>
+                              <td className="mono" style={{fontWeight:700,color:"var(--accent)"}}>{fmt(pft)}</td>
+                              <td><span className={"badge "+status.cls}>{status.label}</span></td>
+                              <td style={{fontSize:12,color:s.renew==="Yes"?"var(--accent)":"var(--text2)"}}>{s.renew}</td>
+                              <td><button className="btn-del" onClick={()=>delSub(s.id)}>✕</button></td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="analytics-grid">
+                {/* Category breakdown */}
+                <div className="analytics-card">
+                  <div className="analytics-card-hdr">📊 Profit by Category</div>
+                  <div className="analytics-card-body">
+                    {byCat.length===0 ? (
+                      <div style={{color:"var(--text2)",fontSize:13}}>No active subscriptions yet</div>
+                    ) : byCat.map(({cat,count,rev,cost,profit}) => (
+                      <div className="cat-row" key={cat}>
+                        <div className="cat-info">
+                          <span className="cat-name">{cat} <span style={{color:"var(--text2)",fontWeight:400,fontSize:11}}>({count})</span></span>
+                          <div className="cat-stats">
+                            <span style={{color:"var(--text2)"}}>Cost: {fmt(cost)}</span>
+                            <span style={{color:"var(--text2)"}}>Rev: {fmt(rev)}</span>
+                            <span style={{color:"var(--accent)",fontWeight:700}}>Profit: {fmt(profit)}</span>
+                            <span style={{color:"var(--yellow)"}}>{rev>0?((profit/rev)*100).toFixed(0):0}%</span>
+                          </div>
+                        </div>
+                        <div className="bar-bg">
+                          <div className="bar-fill" style={{width:Math.max(2,(profit/maxProfit)*100)+"%"}}/>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Expiry alerts */}
+                <div className="analytics-card">
+                  <div className="analytics-card-hdr">⏰ Expiry Alerts — Next 30 Days</div>
+                  <div className="analytics-card-body">
+                    {subs.filter(s=>{ const dl=daysLeft(s.end_date); return dl>=0&&dl<=30; }).length===0 ? (
+                      <div style={{color:"var(--text2)",fontSize:13}}>✅ No subscriptions expiring in the next 30 days</div>
+                    ) : subs.filter(s=>{ const dl=daysLeft(s.end_date); return dl>=0&&dl<=30; })
+                        .sort((a,b)=>daysLeft(a.end_date)-daysLeft(b.end_date))
+                        .map(s => (
+                          <div className="alert-row" key={s.id}>
+                            <div>
+                              <span style={{fontWeight:700,fontSize:13}}>{s.service}</span>
+                              {s.client && <span style={{color:"var(--text2)",fontSize:12,marginLeft:8}}>{s.client}</span>}
+                            </div>
+                            <span style={{color:"var(--yellow)",fontFamily:"monospace",fontSize:12,fontWeight:700}}>
+                              ⚠️ {daysLeft(s.end_date)}d — {fmtDate(s.end_date)}
+                            </span>
+                          </div>
+                        ))
+                    }
+                  </div>
+                </div>
+
+                {/* Summary stats */}
+                <div className="analytics-card">
+                  <div className="analytics-card-hdr">📈 Business Summary</div>
+                  <div className="analytics-card-body">
+                    <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:14}}>
+                      {[
+                        {label:"Total Subscriptions", value:subs.length, color:"var(--purple)"},
+                        {label:"Active", value:active.length, color:"var(--accent)"},
+                        {label:"Expired", value:subs.filter(s=>daysLeft(s.end_date)<=0).length, color:"var(--red)"},
+                        {label:"Avg Profit/Sub", value:active.length?fmt(profit/active.length):"$0", color:"var(--accent)"},
+                        {label:"Avg Margin", value:margin+"%", color:"var(--yellow)"},
+                        {label:"Expiring Soon", value:expiring, color:"var(--orange)"},
+                      ].map(({label,value,color})=>(
+                        <div key={label} style={{background:"var(--surface2)",border:"1px solid var(--border)",borderRadius:10,padding:14}}>
+                          <div style={{fontSize:10,fontWeight:700,letterSpacing:1,color:"var(--text2)",textTransform:"uppercase",marginBottom:6}}>{label}</div>
+                          <div style={{fontSize:20,fontWeight:800,color,fontFamily:"monospace"}}>{value}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* TOAST */}
+      {toast && (
+        <div className="toast" style={{background:toast.type==="error"?"var(--red)":"var(--accent)",color:toast.type==="error"?"#fff":"#000"}}>
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
